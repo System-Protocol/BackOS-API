@@ -146,6 +146,7 @@ export class BackupService {
         // need one, and this is the cheapest way to stop `../../etc/passwd`-style traversal
         // before path.join/resolve ever gets a chance to normalize it away.
         if (
+            typeof fileName !== 'string' ||
             !fileName ||
             fileName.includes('/') ||
             fileName.includes('\\') ||
