@@ -71,7 +71,10 @@ export function createGeneratedBackendProxyMiddleware(platformGateway: PlatformG
             // This branch should not normally be reached, since the wrapping middleware below
             // already rejects unroutable requests before calling `proxy`. It is kept as a
             // last-resort fallback in case of a race between the pre-check and this lookup.
-            return target ? `http://${target.host}:${target.port}` : undefined;
+            if (!target) {
+                throw new Error(`No target resolved for slug "${slug}"`);
+            }
+            return `http://${target.host}:${target.port}`;
         },
         on: {
             // SECURITY MITIGATION (SEC-017): generated backends are served on the orchestrator's

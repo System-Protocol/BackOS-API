@@ -74,11 +74,11 @@ WORKDIR /app
 # Security & Operations:
 # 1. Create a dedicated non-root group/user ('app').
 # 2. Install docker-cli (for proxy communication) and tini (PID 1 process manager).
-# 3. OPS FIX: postgresql16-client provides `pg_dump`, required by the backup module
+# 3. OPS FIX: postgresql17-client provides `pg_dump`, required by the backup module
 #    (BackupService) - it was missing, so every backup failed with ENOENT in the container.
 RUN corepack enable \
     && addgroup -S app && adduser -S app -G app \
-    && apk add --no-cache docker-cli tini postgresql16-client
+    && apk add --no-cache docker-cli tini postgresql17-client
 
 ENV NODE_ENV=production
 
