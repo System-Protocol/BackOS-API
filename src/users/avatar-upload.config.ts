@@ -21,7 +21,9 @@ const ALLOWED_AVATAR_TYPES: Record<string, string> = {
 export const AVATAR_MAX_BYTES = 3 * 1024 * 1024;
 
 export function avatarExtensionFor(mimetype: string): string | undefined {
-    return ALLOWED_AVATAR_TYPES[mimetype];
+    return Object.prototype.hasOwnProperty.call(ALLOWED_AVATAR_TYPES, mimetype)
+        ? ALLOWED_AVATAR_TYPES[mimetype]
+        : undefined;
 }
 
 export const avatarUploadOptions = {
@@ -31,7 +33,7 @@ export const avatarUploadOptions = {
         file: Express.Multer.File,
         callback: (error: Error | null, accept: boolean) => void,
     ) => {
-        if (!ALLOWED_AVATAR_TYPES[file.mimetype]) {
+        if (!avatarExtensionFor(file.mimetype)) {
             return callback(
                 new BadRequestException(`Unsupported avatar type: ${file.mimetype}. Use PNG, JPEG or WEBP.`),
                 false,
