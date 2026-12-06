@@ -83,7 +83,7 @@ const SIGNATURES: Record<string, SignatureMatcher> = {
  * @param sample - The first `SIGNATURE_SAMPLE_BYTES` bytes actually read back from disk.
  */
 export function matchesFileSignature(mimetype: string, sample: Buffer): boolean {
-    const matcher = Object.prototype.hasOwnProperty.call(SIGNATURES, mimetype) ? SIGNATURES[mimetype] : undefined;
-    if (!matcher) return true;
-    return matcher(sample);
+    if (!Object.prototype.hasOwnProperty.call(SIGNATURES, mimetype)) return true;
+    const matcher = SIGNATURES[mimetype];
+    return typeof matcher === 'function' ? matcher(sample) : true;
 }
