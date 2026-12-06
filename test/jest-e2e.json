@@ -4,6 +4,17 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
-  }
+    "^.+\\.(t|j|mj)s$": ["ts-jest", { "tsconfig": "<rootDir>/../tsconfig.e2e.json" }]
+  },
+  "transformIgnorePatterns": [
+    "node_modules[\\\\/]\\.pnpm[\\\\/](?!(otplib|@otplib\\+[^@]+|@scure\\+[^@]+|@noble\\+[^@]+|http-proxy-middleware|httpxy|is-plain-obj)@)"
+  ],
+  "moduleNameMapper": {
+    "^@prismamodels/(.*)$": "<rootDir>/../prisma/generated/prisma/$1",
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "setupFiles": ["<rootDir>/env-e2e.ts"],
+  "globalSetup": "<rootDir>/global-setup-e2e.ts",
+  "globalTeardown": "<rootDir>/global-teardown-e2e.ts",
+  "testTimeout": 120000
 }
