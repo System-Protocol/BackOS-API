@@ -77,9 +77,8 @@ export function toSqlIdentifier(input: string, fallbackPrefix: 'entity' | 'field
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-        .replace(/^_+|_+$/g, '')
-        .replace(/_{2,}/g, '_')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '')
         .slice(0, 63);
 
     if (!result || /^[0-9]/.test(result)) {

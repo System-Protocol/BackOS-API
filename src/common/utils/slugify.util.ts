@@ -4,7 +4,7 @@ export function slugify(input: string): string {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-+|-+$)/g, '')
+        .replace(/^-|-$/g, '')
         .slice(0, 60);
 
     return base || 'platform';
