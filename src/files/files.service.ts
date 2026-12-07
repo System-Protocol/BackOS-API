@@ -72,7 +72,9 @@ export class FilesService {
 
         this.assertSingleParent(parent);
 
-        const spec = ALLOWED_FILE_TYPES[file.mimetype];
+        const spec = Object.prototype.hasOwnProperty.call(ALLOWED_FILE_TYPES, file.mimetype)
+            ? ALLOWED_FILE_TYPES[file.mimetype]
+            : undefined;
         if (!spec) {
             throw new BadRequestException(`File MIME type not allowed: ${file.mimetype}`);
         }

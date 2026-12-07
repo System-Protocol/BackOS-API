@@ -39,7 +39,7 @@ export const multerOptions = {
         file: Express.Multer.File,
         callback: (error: Error | null, accept: boolean) => void,
     ) => {
-        if (!ALLOWED_FILE_TYPES[file.mimetype]) {
+        if (!Object.prototype.hasOwnProperty.call(ALLOWED_FILE_TYPES, file.mimetype)) {
             return callback(
                 new BadRequestException(`Unsupported or disallowed file MIME type: ${file.mimetype}`),
                 false,
