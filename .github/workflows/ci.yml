@@ -1,0 +1,411 @@
+# ============================================================================
+# PIPELINE OVERVIEW: Continuous Integration (CI)
+# This workflow runs quality gates, automated testing, static analysis, and
+# security auditing on pull requests and main branch updates.
+# ============================================================================
+
+name: CI
+
+# ----------------------------------------------------------------------------
+# TRIGGERS
+# Defines events that start the integration tests.
+# ----------------------------------------------------------------------------
+on:
+  pull_request:            # Run checks on any open or updated Pull Request
+  push:
+    branches: [main, develop]  # Run checks when code lands on 'main' (production) or 'develop' (pre-production)
+
+# ----------------------------------------------------------------------------
+# CONCURRENCY MANAGEMENT
+# Automatically cancels running workflows on the same branch/PR when new code 
+# is pushed, saving runner minutes and compute resources.
+# ----------------------------------------------------------------------------
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ----------------------------------------------------------------------------
+# SECURITY: Global Permissions
+# Restricts default repository tokens to read-only mode (Least Privilege).
+# ----------------------------------------------------------------------------
+permissions:
+  contents: read
+
+# ----------------------------------------------------------------------------
+# SHARED ENVIRONMENT CONFIGURATION
+# Defines global runtime and tool versions used across jobs.
+# ----------------------------------------------------------------------------
+env:
+  NODE_VERSION: "22"
+  # OPS-004: the pnpm version comes from package.json "packageManager" (pnpm@10.28.0, the one
+  # that produced pnpm-lock.yaml); the former hard-coded pnpm 9 could not read that lockfile.
+
+jobs:
+
+  # ============================================================================
+  # JOB 1: Code Quality, Linting, and Formatting
+  # ============================================================================
+  lint:
+    name: Lint & Format Checks
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1: Clone codebase
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Install pnpm package manager with specific version
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      # Step 3: Install Node.js runtime and configure pnpm dependency caching
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"            # Caches node_modules dependencies to speed up future runs
+
+      # Step 4: Install exact dependencies defined in pnpm-lock.yaml
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Step 5: Generate Prisma database client code before linting
+      - name: Generate Prisma ORM client
+        run: pnpm exec prisma generate
+
+      # Step 6: Execute static code analysis (ESLint/Biome)
+      - name: Execute linter checks
+        run: pnpm run lint:check   # no --fix: the CI must report problems, not repair them
+
+      # Step 7: Check if source files follow Prettier code styling rules
+      - name: Verify code formatting with Prettier
+        run: pnpm exec prettier --check "src/**/*.ts" "test/**/*.ts"
+
+  # ============================================================================
+  # JOB 2: Static Analysis and Compilation
+  # ============================================================================
+  build:
+    name: Type Check & Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma ORM client
+        run: pnpm exec prisma generate
+
+      # Validates TypeScript compilation (tsc) and production asset generation
+      - name: Execute TypeScript compilation build
+        run: pnpm run build
+
+  # ============================================================================
+  # JOB 3: Unit Testing and Coverage Artifacts
+  # ============================================================================
+  unit-tests:
+    name: Unit Tests & Code Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma ORM client
+        run: pnpm exec prisma generate
+
+      # Run unit test suite and compute coverage metrics
+      - name: Run unit test suite with coverage
+        run: pnpm run test:cov
+
+      # The helper scripts behind the pull request checks and `pnpm feature:new`
+      - name: Run the scripts' own tests
+        run: pnpm run test:scripts
+
+      # Save HTML/LCOV coverage files as downloadable artifacts for 14 days
+      - name: Archive test coverage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+  # ============================================================================
+  # JOB 4: Integration Testing (E2E)
+  # ============================================================================
+  e2e-tests:
+    name: End-to-End Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma ORM client
+        run: pnpm exec prisma generate
+
+      # Generate runtime .env configuration with secret keys from GitHub Secrets
+      - name: Populate test environment configuration from repository secrets
+        env:
+          CI_ENCRYPTION_KEY: ${{ secrets.CI_ENCRYPTION_KEY }}
+          CI_JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
+        run: |
+          # .env.test.example already holds working test values. The repository secrets, when they
+          # are defined, replace them. An UNDEFINED secret is an empty string: it must not be
+          # written, or it would blank the working values and the application would not start.
+          cp .env.test.example .env.test
+          [ -z "$CI_ENCRYPTION_KEY" ] || echo "ENCRYPTION_KEY=$CI_ENCRYPTION_KEY" >> .env.test
+          [ -z "$CI_JWT_SECRET" ] || echo "JWT_SECRET=$CI_JWT_SECRET" >> .env.test
+
+      # Execute full stack end-to-end tests
+      # A generated backend runs in its own container and reaches the test Postgres through
+      # host.docker.internal. Ask Docker where that name points, using the same flag as
+      # DockerRuntimeManagerService, instead of assuming 172.17.0.1.
+      - name: Resolve the address generated backends use to reach the host
+        run: |
+          gateway="$(docker run --rm --add-host host.docker.internal:host-gateway \
+            --entrypoint getent postgres:16-alpine hosts host.docker.internal \
+            | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { print $1; exit }')"
+          if [ -z "$gateway" ]; then
+            echo "::warning::Could not resolve host.docker.internal; publishing the test Postgres on all interfaces of this throwaway runner."
+            gateway="0.0.0.0"
+          fi
+          echo "host.docker.internal -> $gateway"
+          echo "POSTGRES_TEST_DOCKER_BIND=$gateway" >> "$GITHUB_ENV"
+
+      - name: Execute end-to-end integration suite
+        env:
+          # Adds the extra, narrowly-scoped Postgres binding (deploy/docker-compose.test.ci.yml).
+          E2E_COMPOSE_OVERRIDE: deploy/docker-compose.test.ci.yml
+        run: pnpm run test:e2e
+
+      # Debugging helper: Print container logs if E2E tests fail
+      - name: Capture Docker logs on job failure
+        if: failure()              # Executes ONLY if a previous step failed
+        run: |
+          docker compose -f deploy/docker-compose.test.yml logs || true
+          # Generated backends are plain containers outside the compose project: print them too.
+          docker ps -a || true
+          for container in $(docker ps -aq); do
+            echo "=== logs of container $container"
+            docker logs --tail 100 "$container" || true
+          done
+
+  # ============================================================================
+  # JOB 4b: Optional Features
+  # Skipped until the first feature exists in src/features/. Then it boots the real application
+  # with no feature, with all of them, and with each one alone, so that two features that work
+  # separately but not together are caught here and not by the users.
+  # ============================================================================
+  list-features:
+    name: Discover Optional Features
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.list.outputs.count }}
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+
+      - name: List the features found in src/features
+        id: list
+        run: node scripts/list-features.mjs >> "$GITHUB_OUTPUT"
+
+  features-e2e:
+    name: Optional Features (${{ matrix.label }})
+    needs: list-features
+    if: needs.list-features.outputs.count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.list-features.outputs.matrix) }}
+    env:
+      ENABLED_FEATURES: ${{ matrix.value }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma ORM client
+        run: pnpm exec prisma generate
+
+      - name: Populate test environment configuration from repository secrets
+        env:
+          CI_ENCRYPTION_KEY: ${{ secrets.CI_ENCRYPTION_KEY }}
+          CI_JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
+        run: |
+          # .env.test.example already holds working test values. The repository secrets, when they
+          # are defined, replace them. An UNDEFINED secret is an empty string: it must not be
+          # written, or it would blank the working values and the application would not start.
+          cp .env.test.example .env.test
+          [ -z "$CI_ENCRYPTION_KEY" ] || echo "ENCRYPTION_KEY=$CI_ENCRYPTION_KEY" >> .env.test
+          [ -z "$CI_JWT_SECRET" ] || echo "JWT_SECRET=$CI_JWT_SECRET" >> .env.test
+
+      - name: Boot the application and check the features
+        run: pnpm exec cross-env NODE_ENV=test jest --config ./test/jest-e2e.json --runInBand features.e2e-spec
+
+      - name: Capture Docker Compose logs on job failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.test.yml logs || true
+
+  # ============================================================================
+  # JOB 5: Dependency Security Auditing
+  # ============================================================================
+  dependency-scan:
+    name: Dependency Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js runtime environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: "pnpm"
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Check package dependencies against known vulnerability databases
+      - name: Audit dependencies for high-severity vulnerabilities
+        run: pnpm audit --audit-level=high
+
+      # Analyze PR dependency changes and flag high-risk packages
+      - name: Review pull request dependency changes
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  # ============================================================================
+  # JOB 6: Secret Leak Detection (DevSecOps)
+  # ============================================================================
+  secret-scan:
+    name: Hardcoded Secret Detection
+    runs-on: ubuntu-latest
+    steps:
+      # Fetch full Git history so Gitleaks can inspect older commits
+      - name: Checkout repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # '0' retrieves all commits, branches, and tags
+
+      # Scan repository history for leaked passwords, API tokens, and private keys.
+      # This runs the open-source gitleaks program itself, not the gitleaks/gitleaks-action wrapper:
+      # the wrapper demands a licence key for repositories owned by an organisation. The release is
+      # pinned and its checksum is verified before it runs. The rules and exceptions are in
+      # .gitleaks.toml at the root of the repository.
+      - name: Scan codebase for leaked credentials
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o "$archive" "${base}/${archive}"
+          curl -sSfL -o checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "$archive" gitleaks
+          ./gitleaks detect --source "$GITHUB_WORKSPACE" --redact --no-banner --verbose
+
+  # ============================================================================
+  # JOB 7: File System and Container Security Scan
+  # ============================================================================
+  container-scan:
+    name: Container & Filesystem Vulnerability Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write      # Enables uploading SARIF reports to GitHub Security
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Build Docker image locally without pushing to a remote registry
+      - name: Build local container image for analysis
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: runtime
+          push: false              # Prevent deployment during testing phase
+          tags: ci-image:scan
+          load: true               # Expose image to local runner's Docker daemon
+
+      # Scan source code repository files for security misconfigurations
+      - name: Scan repository filesystem with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true     # a vulnerability with no published fix cannot be fixed by updating
+          exit-code: "1"           # Fails the pipeline if critical/high issues are found
+
+      # Scan local Docker image layers for vulnerable OS packages or libraries
+      - name: Scan container image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ci-image:scan
+          format: sarif
+          output: trivy-image.sarif
+          severity: CRITICAL,HIGH
+
+      # Upload Trivy vulnerability report to GitHub Code Scanning dashboard
+      - name: Upload Trivy security findings
+        if: always() && hashFiles('trivy-image.sarif') != ''   # nothing to upload when the scan did not run
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
