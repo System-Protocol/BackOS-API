@@ -253,7 +253,7 @@ export class MessagesService {
                       const { deletedForEveryoneAt: replyDeletedAt, ...replyRest } = replyTo;
                       return { ...replyRest, isDeletedForEveryone: replyDeletedAt !== null };
                   })()
-                : (replyTo ?? null),
+                : null,
         };
     }
 
@@ -407,8 +407,8 @@ export class MessagesService {
         await this.emailService.sendMail(
             recipient.workEmail,
             `New message from ${senderName}`,
-            `${senderName} sent you a message:\n\n"${preview}"\n\nOpen BPG Control: ${frontendUrl}/messages`,
-            `<p><strong>${safeSender}</strong> sent you a message:</p><blockquote>${safePreview}</blockquote><p><a href="${escapeHtml(`${frontendUrl}/messages`)}">Open BPG Control</a></p>`,
+            `${senderName} sent you a message:\n\n"${preview}"\n\nOpen Backos Control: ${frontendUrl}/messages`,
+            `<p><strong>${safeSender}</strong> sent you a message:</p><blockquote>${safePreview}</blockquote><p><a href="${escapeHtml(`${frontendUrl}/messages`)}">Open Backos Control</a></p>`,
         );
 
         // Record last email dispatch timestamp
