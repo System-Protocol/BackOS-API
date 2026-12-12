@@ -109,7 +109,7 @@ Any extra tool needed to *run* BackOS (a container runtime, a domain name, …) 
 **2. Clone the repository:**
 
 ```bash
-git clone https://github.com/D-Protocol-Sys/BackOS-API
+git clone https://github.com/System-Protocol/BackOS-API
 ```
 
 **3. Move into the project folder:**
