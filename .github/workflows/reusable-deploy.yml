@@ -74,7 +74,7 @@ jobs:
       # If the deployment itself fails (e.g. a container never becomes healthy), roll back at once.
       - name: Deploy application via SSH
         if: steps.config.outputs.configured == 'true'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         env:
           GHCR_USER: ${{ secrets.GHCR_USER }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
@@ -113,7 +113,7 @@ jobs:
       # Step 2: Post-deployment validation & automatic recovery
       - name: Verify health and rollback on failure
         if: steps.config.outputs.configured == 'true'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           TARGET_ENV: ${{ inputs.environment }}
