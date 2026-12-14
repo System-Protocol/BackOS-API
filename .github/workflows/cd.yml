@@ -91,7 +91,7 @@ jobs:
       # Step 4: Generate standardized tags and labels based on git metadata (commit SHA, semver tag)
       - id: meta
         name: Extract Docker metadata
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
