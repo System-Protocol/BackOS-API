@@ -55,7 +55,7 @@ jobs:
 
       # Step 2: Install pnpm package manager with specific version
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       # Step 3: Install Node.js runtime and configure pnpm dependency caching
       - name: Setup Node.js runtime environment
@@ -91,7 +91,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js runtime environment
         uses: actions/setup-node@v4
@@ -120,7 +120,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js runtime environment
         uses: actions/setup-node@v4
@@ -161,7 +161,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js runtime environment
         uses: actions/setup-node@v4
@@ -262,7 +262,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js runtime environment
         uses: actions/setup-node@v4
@@ -306,7 +306,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm package manager
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js runtime environment
         uses: actions/setup-node@v4
