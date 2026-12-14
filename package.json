@@ -81,7 +81,7 @@
     "joi": "^18.3.1",
     "ms": "^2.1.3",
     "multer": "^2.5.0",
-    "nodemailer": "^10.2.1",
+    "nodemailer": "^10.6.6",
     "otplib": "^13.4.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
