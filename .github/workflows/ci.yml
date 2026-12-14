@@ -375,7 +375,7 @@ jobs:
 
       # Build Docker image locally without pushing to a remote registry
       - name: Build local container image for analysis
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile
